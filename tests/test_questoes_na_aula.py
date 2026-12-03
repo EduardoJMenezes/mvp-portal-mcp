@@ -138,3 +138,29 @@ async def test_gabarito_no_fim_liga_e_desliga_pelo_claude(db, mundo, api_java, m
     assert ligada["questoes"] == 1
     assert "depois da última" in ligada["mensagem"]
     assert desligada["gabarito_no_fim"] is False
+
+
+async def test_ofensiva_marca_e_desmarca_pelo_claude(db, mundo, api_java, monkeypatch):
+    from fastmcp import Client
+
+    _quem_esta_pedindo(monkeypatch, mundo)
+
+    async with Client(mcp) as cliente:
+        criado = (await cliente.call_tool("criar_modulo", {
+            "turma": "Extensivo 2027", "nome": "K02 - Gases",
+            "submodulos": ["Aulas", "Questões da apostila", "Revisão"],
+            "ofensiva": ["Aulas", "Questões da apostila"],
+        })).data
+        sub = (await cliente.call_tool("criar_submodulo", {
+            "turma": "Extensivo 2027", "modulo": "K02 - Gases", "nome": "Lista extra",
+            "conta_para_ofensiva": True,
+        })).data
+        tirada = (await cliente.call_tool("definir_ofensiva", {
+            "turma": "Extensivo 2027", "modulo": "K02 - Gases", "submodulo": "Aulas", "conta": False,
+        })).data
+
+    assert criado["ofensiva"] == ["Aulas", "Questões da apostila"]
+    assert sub["conta_para_ofensiva"] is True
+    assert tirada["conta_para_ofensiva"] is False
+    assert tirada["submodulos_que_contam"] == ["Questões da apostila", "Lista extra"]
+    assert "saiu da meta" in tirada["mensagem"]

@@ -112,6 +112,10 @@ def criar_modulo(
         str | None,
         Field(description=f"Ícone do cartão do módulo, um destes: {_ICONES}. Vazio: o portal escolhe pelo nome"),
     ] = None,
+    ofensiva: Annotated[
+        list[str] | None,
+        Field(description="Quais desses sub-módulos contam para a ofensiva semanal, ex.: ['Aulas', 'Questões da apostila']; vazio: nenhum"),
+    ] = None,
 ) -> dict:
     """Cria um módulo (capítulo) na turma, com os sub-módulos que ele terá.
 
@@ -127,8 +131,16 @@ def criar_modulo(
     `icone` é a capa do cartão que o aluno vê em "Meu curso". Sem ele, o portal
     escolhe pelo nome do capítulo. Foto no lugar do ícone só pelo portal (Admin ›
     Aulas): arquivo não passa pelo chat.
+
+    `ofensiva` diz o que entra na meta da semana do aluno (ver
+    definir_ofensiva). Nada conta sem ser marcado: **pergunte ao professor**
+    quais sub-módulos contam, em vez de supor. Cada nome tem que ser um dos
+    `submodulos` deste módulo.
     """
-    return comando("criar_modulo", turma=turma, nome=nome, submodulos=submodulos, categoria=categoria, icone=icone)
+    return comando(
+        "criar_modulo", turma=turma, nome=nome, submodulos=submodulos, categoria=categoria, icone=icone,
+        ofensiva=ofensiva,
+    )
 
 
 @mcp.tool(name="criar_submodulo", annotations=ALTERA)
@@ -136,6 +148,9 @@ def criar_submodulo(
     turma: Annotated[str, Field(description="Nome ou id da turma")],
     modulo: Annotated[str, Field(description="Nome ou id do módulo")],
     nome: Annotated[str, Field(description="Ex.: 'Questões da apostila', 'Revisão'")],
+    conta_para_ofensiva: Annotated[
+        bool, Field(description="true: o que entrar aqui conta para a ofensiva semanal (ver definir_ofensiva)")
+    ] = False,
 ) -> dict:
     """Acrescenta um sub-módulo a um módulo que já existe.
 
@@ -146,7 +161,36 @@ def criar_submodulo(
     separa 'Aulas' (poucos vídeos longos) de 'Questões da apostila' (muitos e
     curtos) sem precisar de duas estruturas diferentes.
     """
-    return comando("criar_submodulo", turma=turma, modulo=modulo, nome=nome)
+    return comando(
+        "criar_submodulo", turma=turma, modulo=modulo, nome=nome, conta_para_ofensiva=conta_para_ofensiva
+    )
+
+
+@mcp.tool(name="definir_ofensiva", annotations=ALTERA)
+def definir_ofensiva(
+    turma: Annotated[str, Field(description="Nome ou id da turma")],
+    modulo: Annotated[str, Field(description="Nome ou id do módulo")],
+    submodulo: Annotated[str, Field(description="O sub-módulo, ex.: 'Aulas', 'Questões da apostila'")],
+    conta: Annotated[bool, Field(description="true põe na meta da semana; false tira")] = True,
+) -> dict:
+    """Põe um sub-módulo na meta da ofensiva semanal do aluno — ou tira.
+
+    **Antes de chamar, mostre ao professor no chat o que muda e espere o ok
+    dele.**
+
+    A ofensiva é a sequência de semanas que o aluno cumpre. Quem diz o que é
+    de cada semana é a agenda: o evento ligado ao módulo marca o período dele
+    (do início ao fim do evento; um módulo em duas semanas dá duas semanas de
+    prazo, e quem termina antes ganha as duas). A semana fica cumprida quando
+    o aluno termina, até o fim do período, tudo o que está nos sub-módulos
+    marcados aqui: vídeo e PDF concluídos, questão respondida.
+
+    Nada conta sem ser marcado. O comum é marcar 'Aulas' e 'Questões da
+    apostila' e deixar revisão e material extra de fora, mas quem decide é o
+    professor. Módulo sem nenhum sub-módulo marcado, ou sem evento na agenda,
+    não entra na ofensiva. `submodulos_que_contam` mostra como o módulo ficou.
+    """
+    return comando("definir_ofensiva", turma=turma, modulo=modulo, submodulo=submodulo, conta=conta)
 
 
 @mcp.tool(name="definir_gabarito_no_fim", annotations=ALTERA)

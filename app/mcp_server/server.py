@@ -191,6 +191,14 @@ módulo, aula ao vivo ou simulado) e o liberam na hora do evento. Na foto do
 calendário, pergunte sempre as turmas e o dia e a hora de cada uma.
 criar_eventos, editar_evento e remover_evento também alteram na hora.
 
+Ofensiva semanal: a sequência de semanas que o aluno cumpre. O evento da
+agenda ligado a um módulo marca o período dele (início e fim do evento; K03 em
+duas semanas = duas semanas de prazo, e quem termina antes ganha as duas). Na
+semana conta só o que está nos sub-módulos marcados (criar_modulo com
+`ofensiva`, criar_submodulo, definir_ofensiva) — nada conta sem marcar, então
+pergunte ao professor o que entra. Ao montar o capítulo de uma semana, use
+evento ligado ao módulo, com fim quando ele dura mais de uma semana.
+
 Menu do aluno: cada turma tem o seu, e cada botão é uma feature (curso, aulas
 ao vivo, simulados, materiais) recortada por uma categoria livre. definir_menu
 e copiar_menu também alteram na hora: preview no chat e ok antes.
