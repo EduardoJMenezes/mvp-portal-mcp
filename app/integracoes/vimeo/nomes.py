@@ -12,6 +12,7 @@ contagem sequencial nossa: senão a mesma questão teria dois números diferente
 Padrões aceitos, nesta ordem:
 
     Q04, Q 4, q52                  -> 4, 4, 52
+    K01_Q07 (acervo de 2027)       -> 7
     Questão 12, Questao 12         -> 12
     001 - alguma coisa             -> 1
 """
@@ -22,7 +23,8 @@ import re
 from dataclasses import dataclass
 
 _PADROES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("Q + número", re.compile(r"\bQ\s*0*(\d{1,4})\b", re.IGNORECASE)),
+    # Não é `\b`: em "K01_Q01" o sublinhado conta como letra e o Q não seria lido.
+    ("Q + número", re.compile(r"(?<![^\W_])Q\s*0*(\d{1,4})\b", re.IGNORECASE)),
     ("questão + número", re.compile(r"\bquest[aã]o\s*0*(\d{1,4})\b", re.IGNORECASE)),
     ("prefixo numérico", re.compile(r"^\s*0*(\d{1,4})\s*[-–—.)]")),
 )

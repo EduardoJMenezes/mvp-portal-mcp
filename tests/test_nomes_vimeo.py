@@ -19,6 +19,8 @@ from app.integracoes.vimeo.nomes import inferir_numero, numero_do_titulo
         ("Q52", 52),
         ("q7", 7),
         ("Q 12", 12),
+        ("K01_Q01", 1),
+        ("K05_Q50", 50),
         ("Questão 12", 12),
         ("Questao 3 - reagente limitante", 3),
         ("001 - Balanceamento", 1),
@@ -29,7 +31,7 @@ def test_le_o_numero_dos_padroes_conhecidos(titulo: str, esperado: int):
     assert numero_do_titulo(titulo) == esperado
 
 
-@pytest.mark.parametrize("titulo", ["", None, "Estequiometria particulares 26.2", "revisão geral"])
+@pytest.mark.parametrize("titulo", ["", None, "Estequiometria particulares 26.2", "FAQ12", "revisão geral"])
 def test_titulo_sem_numero_de_questao(titulo):
     assert numero_do_titulo(titulo) is None
 
