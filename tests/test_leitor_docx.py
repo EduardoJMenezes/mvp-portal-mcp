@@ -152,3 +152,61 @@ def test_docx_com_bomba_de_entidades_e_recusado():
 
     with pytest.raises(RegraDeNegocio, match="entidades ou DTD"):
         ler_docx(bomba.getvalue())
+
+
+# --- somatória ---------------------------------------------------------------
+
+
+def _somatoria(numero, itens, *fim, marca="({}) "):
+    return [p(f"{numero}. Some os itens corretos."),
+            *(p(marca.format(v) + f"item {v}") for v in itens), *(p(t) for t in fim)]
+
+
+def test_somatoria_tem_itens_pelo_valor_e_a_soma_como_gabarito():
+    _, leitura = _ler(
+        *_somatoria(14, ["01", "02", "04", "08"], "Soma: ______", "GABARITO: 15", "Todos corretos."),
+        *questao(15, "Qual o reagente?", "B", ["Porque sim."]),
+        *_somatoria(16, ["01", "02", "04"], "Soma: 5"),
+    )
+
+    assert [(q.numero, q.gabarito, q.completa) for q in leitura.questoes] == [
+        (14, "15", True), (15, "B", True), (16, "05", True)]
+    entrada = leitura.questoes[0].como_entrada()
+    assert entrada["alternativas"] == {"01": "item 01", "02": "item 02", "04": "item 04", "08": "item 08"}
+    assert entrada["resolucao_comentada"] == "Todos corretos."
+
+
+def test_o_item_16_da_questao_15_nao_e_a_questao_16():
+    _, leitura = _ler(
+        *_somatoria(15, ["01", "02", "04", "08", "16"], marca="{}) "),
+        *_somatoria(16, ["01", "02"], "GABARITO: 3"),
+    )
+
+    assert [q.numero for q in leitura.questoes] == [15, 16]
+    assert leitura.questoes[0].presentes == ["01", "02", "04", "08", "16"]
+
+
+def test_somatoria_sem_gabarito_ou_com_soma_impossivel_nao_fecha():
+    _, leitura = _ler(*_somatoria(1, ["01", "02"], "Soma: ____"), *_somatoria(2, ["01", "02"], "GABARITO: 9"))
+
+    assert [q.completa for q in leitura.questoes] == [False, False]
+    assert "a soma dos itens corretos" in leitura.questoes[0].avisos[0]
+
+
+def test_itens_com_alternativas_embaixo_continuam_multipla_escolha():
+    _, leitura = _ler(*_somatoria(1, ["01", "02", "04"], "A soma dos corretos é:",
+                                  "a) 1", "b) 3", "c) 5", "d) 7", "GABARITO: C"))
+
+    q = leitura.questoes[0]
+    assert q.completa and q.gabarito == "C" and q.presentes == ["A", "B", "C", "D"]
+    assert "(02) item 02" in "\n".join(q.enunciado)
+
+
+def test_soma_na_tabela_de_gabarito_do_fim():
+    _, leitura = _ler(
+        *questao(1, "Um?", None, []), *_somatoria(2, ["01", "02", "04", "08"], "Soma: ____"),
+        *questao(3, "Três?", None, []), *questao(4, "Quatro?", None, []),
+        tabela(("01. E", "02. 15", "03. A", "04. B")),
+    )
+
+    assert [(q.numero, q.gabarito) for q in leitura.questoes] == [(1, "E"), (2, "15"), (3, "A"), (4, "B")]

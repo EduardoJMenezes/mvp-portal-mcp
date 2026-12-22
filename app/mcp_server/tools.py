@@ -663,9 +663,9 @@ async def criar_questao_rascunho(
     enunciado: Annotated[str, Field(description="Texto da questão, em Markdown com LaTeX")],
     alternativas: Annotated[
         dict[str, str],
-        Field(description='As alternativas, de A a D e a E se houver: {"A": "...", "B": "...", "C": "...", "D": "..."}'),
+        Field(description='As alternativas, de A a D e a E se houver: {"A": "...", "B": "...", "C": "...", "D": "..."}. Na somatória, os itens pelo valor: {"01": "...", "02": "...", "04": "..."}'),
     ],
-    gabarito: Annotated[str, Field(description="Letra correta: A, B, C, D ou E")],
+    gabarito: Annotated[str, Field(description="Letra correta: A, B, C, D ou E. Na somatória, a soma dos itens corretos, ex.: '15'")],
     assunto: Annotated[
         str | None, Field(description="Assunto já cadastrado, ex.: 'Estequiometria'")
     ] = None,
@@ -691,6 +691,10 @@ async def criar_questao_rascunho(
 
     Sem turma: questão não pertence a turma nenhuma — quem pertence é o
     simulado ou a aula onde ela entra. A questão tem de A a D; a E é opcional.
+
+    Questão de somatória ("some os itens corretos"): mande os itens com o valor
+    na chave e a soma no gabarito, que é o que diz o tipo dela. Ela só entra em
+    aula: simulado ainda não aceita somatória.
 
     Proponha `comentarios` para as alternativas erradas: é o que o aluno lê
     quando erra, e o que faz a correção ensinar. O professor revisa o texto no
@@ -721,7 +725,8 @@ async def criar_questoes_como_itens(
             description=(
                 "Uma linha por questão, na ordem da aula. Cada uma é o id de uma questão "
                 "publicada (buscar_questoes), {questao_id, nome}, ou a questão nova inteira: "
-                "{enunciado, alternativas: {A..D, e E se houver}, gabarito, resolucao_comentada, "
+                "{enunciado, alternativas: {A..D, e E se houver; ou, na somatória, 01, 02, 04…}, "
+                "gabarito (a letra, ou a soma na somatória), resolucao_comentada, "
                 "comentarios: {letra: por que o aluno marca aquela e onde erra}, "
                 "assunto, subassunto, dificuldade, numero, vimeo_id, nome}. `numero` é o da "
                 "apostila e vira o nome da linha (4 → 'Q04'); `nome` troca esse nome."
@@ -750,7 +755,9 @@ async def criar_questoes_como_itens(
     saem quando a prova fecha. A resposta fica gravada com a alternativa
     marcada.
 
-    A questão tem de A a D; a E é opcional. Transcreva como em
+    A questão tem de A a D; a E é opcional. A de somatória leva os itens pelo
+    valor ({"01": "...", "02": "...", "04": "..."}) e a soma no gabarito ("15"):
+    o aluno marca os itens, e só vale a soma inteira. Transcreva como em
     criar_simulado_rascunho — Markdown, fórmula em LaTeX ou índice em Unicode,
     `![](figura:pendente)` onde houver figura — e proponha assunto e
     sub-assunto de cada uma (listar_assuntos): é por eles que sai a devolutiva

@@ -33,6 +33,8 @@ from app.errors import RegraDeNegocio
 LETRAS = ("A", "B", "C", "D", "E")
 # O mínimo de uma questão: a E só existe na prova de cinco alternativas.
 OBRIGATORIAS = LETRAS[:4]
+# Os itens da questão de somatória: a resposta é a soma dos corretos.
+ITENS = ("01", "02", "04", "08", "16", "32", "64")
 
 
 class ParteDaQuestao:
@@ -502,6 +504,12 @@ _GABARITO = re.compile(
     r"\s*[:\-–]?\s*\(?([A-Ea-e])\)?\s*[.;]?\s*$",
     re.IGNORECASE,
 )
+# "(01) Texto" ou "01) Texto". Com ponto não: "16. Texto" é a questão 16.
+_ITEM = re.compile(r"^\s*\(?(0[1248]|16|32|64)\)\s*")
+_ITEM_MD = re.compile(r"^\s*(?:\*{1,3})?\s*\\?\(?(?:0[1248]|16|32|64)\\?\)(?:\*{1,3})?\s*")
+# "GABARITO: 15" e "Soma: 15"; o "Soma: ____" da folha do aluno vem sem número.
+_GABARITO_SOMA = re.compile(r"^\s*(?:gabarito|resposta|soma)\s*[:=\-–]?\s*\(?\s*(?:(\d{1,3})|_*)\s*\)?\s*[.;]?\s*$",
+                            re.IGNORECASE)
 _PAR_DE_GABARITO = re.compile(r"\b(\d{1,3})\s*[.)\-–:]?\s*([A-E])\b")
 _ROTULO_MD = re.compile(r"^\s*(?:\*{1,3})?\s*\\?\(?[a-eA-E]\\?\)(?:\*{1,3})?\s*")
 _NUMERO_MD = re.compile(r"^\s*(?:\*{1,3})?\s*(?:quest[aã]o\s*\d{1,3}\s*[.):\-–]?|\d{1,3}\s*[.)])(?:\*{1,3})?\s*",
@@ -522,10 +530,35 @@ class QuestaoLida:
     avisos: list[str] = field(default_factory=list)
 
     @property
+    def somatoria(self) -> bool:
+        return ITENS[0] in self.alternativas
+
+    @property
+    def rotulos(self) -> tuple[str, ...]:
+        """Como as alternativas se chamam: as letras, ou o valor dos itens da somatória."""
+        return ITENS if self.somatoria else LETRAS
+
+    @property
+    def proximo_rotulo(self) -> str | None:
+        n = len(self.alternativas)
+        return self.rotulos[n] if n < len(self.rotulos) else None
+
+    @property
+    def tem_alternativas(self) -> bool:
+        """Já veio o bastante para a próxima numeração ser outra questão."""
+        return len(self.alternativas) >= (2 if self.somatoria else len(OBRIGATORIAS))
+
+    @property
     def faltas(self) -> list[str]:
         faltas = []
         if not "".join(self.enunciado).strip():
             faltas.append("enunciado")
+        if self.somatoria:
+            if len(self.presentes) < 2 or len(self.presentes) != len(self.alternativas):
+                faltas.append("itens")
+            if self.gabarito is None or not 1 <= int(self.gabarito) <= sum(map(int, self.presentes)):
+                faltas.append("gabarito (a soma dos itens corretos)")
+            return faltas
         # De A a D são obrigatórias; a E é da prova que tem cinco. A apostila às vezes para na D.
         ausentes = [letra for letra in OBRIGATORIAS if letra not in self.presentes]
         if ausentes:
@@ -536,8 +569,8 @@ class QuestaoLida:
 
     @property
     def presentes(self) -> list[str]:
-        """As letras que o documento trouxe com texto."""
-        return [letra for letra in LETRAS if "".join(self.alternativas.get(letra, [])).strip()]
+        """As letras (ou os itens) que o documento trouxe com texto."""
+        return [letra for letra in self.rotulos if "".join(self.alternativas.get(letra, [])).strip()]
 
     @property
     def completa(self) -> bool:
@@ -563,7 +596,7 @@ class Leitura:
 
 
 def separar_questoes(blocos: list[Bloco]) -> Leitura:
-    """As regras: número em sequência, alternativas a)–d) ou a)–e), gabarito, e o resto é resolução."""
+    """As regras: número em sequência, alternativas a)–d) ou a)–e) (ou itens (01), (02), (04)…), gabarito, e o resto é resolução."""
     titulo = None
     questoes: list[QuestaoLida] = []
     atual: QuestaoLida | None = None
@@ -582,10 +615,14 @@ def separar_questoes(blocos: list[Bloco]) -> Leitura:
 
     for bloco in blocos:
         plano = bloco.plano
-        inicio = _INICIO.match(plano)
+        item = _ITEM.match(plano)
+        # O "16)" de uma somatória é o item dela, mesmo na questão 15.
+        e_item = (item is not None and atual is not None and estado in ("enunciado", "alternativas")
+                  and item.group(1) == (atual.proximo_rotulo if atual.alternativas else ITENS[0]))
+        inicio = None if e_item else _INICIO.match(plano)
         if inicio:
             numero = int(inicio.group(1) or inicio.group(2))
-            pronta = atual is not None and (estado == "resolucao" or len(atual.alternativas) >= len(OBRIGATORIAS))
+            pronta = atual is not None and (estado == "resolucao" or atual.tem_alternativas)
             esperado = atual.numero + 1 if atual else None
             if atual is None or (pronta and numero in (esperado, esperado + 1)):
                 if atual is not None and numero == esperado + 1:
@@ -613,11 +650,27 @@ def separar_questoes(blocos: list[Bloco]) -> Leitura:
             estado = "resolucao"
             continue
 
+        if e_item:
+            guardar("alternativas", _ITEM_MD.sub("", bloco.texto, count=1), bloco, item.group(1))
+            estado = "alternativas"
+            continue
+
+        if estado == "alternativas" and atual.somatoria:
+            soma = _GABARITO_SOMA.match(plano)
+            if soma:
+                if soma.group(1):
+                    atual.gabarito = f"{int(soma.group(1)):02d}"
+                    estado = "resolucao"
+                continue
+
         if estado in ("enunciado", "alternativas"):
             varias = list(_VARIAS.finditer(" " + plano))
             letras = [m.group(1).upper() for m in varias]
             if len(varias) >= 2 and letras == list(LETRAS[: len(letras)]) and plano.lstrip()[:2].lower() in ("a)", "(a"):
                 partes = re.split(r"(?:^|\s)\\?\(?[a-eA-E]\\?\)\s", " " + bloco.texto)
+                if atual.somatoria:
+                    atual.enunciado += [f"({i}) {t}" for i, ts in atual.alternativas.items() for t in ts]
+                    atual.alternativas.clear()
                 for letra, texto in zip(letras, [p for p in partes[1:]]):
                     atual.alternativas[letra] = [texto.strip()]
                 for chave in bloco.figuras:
@@ -631,17 +684,19 @@ def separar_questoes(blocos: list[Bloco]) -> Leitura:
                 if letra == "A" and atual.alternativas:
                     # Um novo "a)" antes do gabarito: o que parecia alternativa era
                     # lista do enunciado. Devolve ao enunciado e recomeça.
-                    for anterior in LETRAS:
-                        atual.enunciado += [f"{anterior.lower()}) {t}" for t in atual.alternativas.get(anterior, [])]
+                    # Vale também para os itens de uma somatória que pede uma letra ("a) 7  b) 11").
+                    for anterior in atual.rotulos:
+                        rotulo = f"({anterior})" if atual.somatoria else f"{anterior.lower()})"
+                        atual.enunciado += [f"{rotulo} {t}" for t in atual.alternativas.get(anterior, [])]
                     atual.alternativas.clear()
-                esperada = LETRAS[len(atual.alternativas)] if len(atual.alternativas) < 5 else None
+                esperada = atual.proximo_rotulo
                 if letra == esperada:
                     guardar("alternativas", _ROTULO_MD.sub("", bloco.texto, count=1), bloco, letra)
                     estado = "alternativas"
                     continue
 
             if estado == "alternativas" and (bloco.texto.strip() or bloco.figuras):
-                ultima = LETRAS[len(atual.alternativas) - 1]
+                ultima = atual.rotulos[len(atual.alternativas) - 1]
                 guardar("alternativas", bloco.texto, bloco, ultima)
             elif bloco.texto.strip() or bloco.figuras:
                 guardar("enunciado", bloco.texto, bloco)
@@ -680,5 +735,11 @@ def _gabarito_no_fim(questoes: list[QuestaoLida], plano: str, avisos: list[str])
         if q is not None and q.gabarito is None:
             q.gabarito = letra
             preenchidas += 1
+    for q in questoes:
+        if q.somatoria and q.gabarito is None:
+            soma = re.search(rf"(?<!\d)0*{q.numero}\s*[.)\-–:]\s*(\d{{1,3}})\b", plano)
+            if soma:
+                q.gabarito = f"{int(soma.group(1)):02d}"
+                preenchidas += 1
     if preenchidas:
         avisos.append(f"Gabarito de {preenchidas} questão(ões) lido da tabela do fim do documento.")

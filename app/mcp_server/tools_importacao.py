@@ -124,7 +124,8 @@ def importar_questoes_docx(
 
     É o caminho quando o professor quer as questões de um capítulo dentro do
     módulo ("sobe as questões do K01") e elas estão num documento do Word no
-    formato da equipe — numeradas, alternativas a) a d) ou e), gabarito e
+    formato da equipe — numeradas, alternativas a) a d) ou e) (ou itens
+    (01), (02), (04)… de somatória, com a soma no gabarito), gabarito e
     resolução. Para um simulado, é importar_simulado_docx.
 
     O arquivo não passa pelo chat: devolva o link ao professor (vale 30
@@ -195,9 +196,9 @@ def completar_questao_importada(
     enunciado: Annotated[str, Field(description="Blocos do enunciado, ex.: '12-18'")],
     alternativas: Annotated[
         str | dict[str, str],
-        Field(description="Cinco blocos, um por letra ('19-23'), ou uma faixa por letra ({'A': '19', ...})"),
+        Field(description="Cinco blocos, um por letra ('19-23'), ou uma faixa por letra ({'A': '19', ...}). Na somatória, um bloco por item ou {'01': '19', '02': '20', ...}"),
     ],
-    gabarito: Annotated[str, Field(description="Letra correta, entre as alternativas da questão")],
+    gabarito: Annotated[str, Field(description="Letra correta, entre as alternativas da questão; na somatória, a soma ('15')")],
     resolucao: Annotated[str | None, Field(description="Blocos da resolução, ex.: '25-30'")] = None,
 ) -> dict:
     """Monta, a partir dos blocos do documento, uma questão que as regras não fecharam.

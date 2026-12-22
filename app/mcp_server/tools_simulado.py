@@ -85,9 +85,9 @@ async def editar_questao(
     questao: Annotated[int, Field(description="Id da questão")],
     enunciado: Annotated[str | None, Field(description="Novo enunciado (Markdown e LaTeX)")] = None,
     alternativas: Annotated[
-        dict[str, str] | None, Field(description="Só as letras que mudam, ex.: {'C': '...'}")
+        dict[str, str] | None, Field(description="Só as letras que mudam, ex.: {'C': '...'}; na somatória, só os itens: {'04': '...'}")
     ] = None,
-    gabarito: Annotated[str | None, Field(description="Nova letra correta")] = None,
+    gabarito: Annotated[str | None, Field(description="Nova letra correta; na somatória, a nova soma ('15')")] = None,
     dificuldade: Annotated[str | None, Field(description="FACIL, MEDIA ou DIFICIL")] = None,
     imagem_pendente: Annotated[
         bool | None, Field(description="true se falta anexar figura; anexar tira sozinho")
