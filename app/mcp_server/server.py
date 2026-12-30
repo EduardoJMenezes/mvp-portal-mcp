@@ -192,6 +192,13 @@ módulo, aula ao vivo ou simulado) e o liberam na hora do evento. Na foto do
 calendário, pergunte sempre as turmas e o dia e a hora de cada uma.
 criar_eventos, editar_evento e remover_evento também alteram na hora.
 
+Cronograma: as aulas do ano não se criam uma a uma. Cada turma tem um horário
+fixo (definir_horario_da_turma) e a lista de assuntos por semana é uma só para
+todas (definir_cronograma); a agenda e a liberação de cada turma saem daí. A
+turma presencial recebe só as questões; a online, videoaula e questões. Use
+criar_eventos para o que não é aula do cronograma (recesso, aviso). Comece por
+ver_cronograma; as que gravam simulam primeiro, sem `gravar`.
+
 Ofensiva semanal: a sequência de semanas que o aluno cumpre. O evento da
 agenda ligado a um módulo marca o período dele (início e fim do evento; K03 em
 duas semanas = duas semanas de prazo, e quem termina antes ganha as duas). Na
