@@ -400,7 +400,8 @@ def buscar_desempenho_por_assunto(
     Ao comentar, diga sempre quantas respostas há por trás do número.
 
     Com a turma vem também `questoes_da_aula`: cada questão das aulas com
-    `distribuicao` (quantos marcaram cada letra) e o `gabarito`, das mais
+    `distribuicao` (quantos marcaram cada letra; na questão de verdadeiro ou
+    falso, de gabarito "FVVFF", quantos ERRARAM cada item) e o `gabarito`, das mais
     erradas para as mais acertadas — é onde se vê qual alternativa enganou
     mais. `sem_assunto` conta respostas em questões sem classificação, que
     ficam de fora: sugira classificá-las de uma vez (listar_questoes_sem_assunto
@@ -663,9 +664,9 @@ async def criar_questao_rascunho(
     enunciado: Annotated[str, Field(description="Texto da questão, em Markdown com LaTeX")],
     alternativas: Annotated[
         dict[str, str],
-        Field(description='As alternativas, de A a D e a E se houver: {"A": "...", "B": "...", "C": "...", "D": "..."}. Na somatória, os itens pelo valor: {"01": "...", "02": "...", "04": "..."}'),
+        Field(description='As alternativas, de A a D e a E se houver: {"A": "...", "B": "...", "C": "...", "D": "..."}. Na somatória, os itens pelo valor: {"01": "...", "02": "...", "04": "..."}. No verdadeiro ou falso, pela ordem: {"1": "...", "2": "...", "3": "..."}'),
     ],
-    gabarito: Annotated[str, Field(description="Letra correta: A, B, C, D ou E. Na somatória, a soma dos itens corretos, ex.: '15'")],
+    gabarito: Annotated[str, Field(description="Letra correta: A, B, C, D ou E. Na somatória, a soma dos itens corretos, ex.: '15'. No verdadeiro ou falso, a sequência, ex.: 'FVVFF'")],
     assunto: Annotated[
         str | None, Field(description="Assunto já cadastrado, ex.: 'Estequiometria'")
     ] = None,
@@ -696,6 +697,12 @@ async def criar_questao_rascunho(
     na chave e a soma no gabarito, que é o que diz o tipo dela. Ela só entra em
     aula: simulado ainda não aceita somatória.
 
+    Questão de verdadeiro ou falso ("julgue os itens", com "( )" na frente):
+    mande os itens pela ordem ("1", "2", "3"… até 7) e a sequência no gabarito
+    ("FVVFF"). O aluno julga todos e só acerta com todos certos. Também só entra
+    em aula. Se embaixo dos "( )" houver alternativas a) a e) com sequências
+    prontas, ela é de múltipla escolha: os "( )" ficam no enunciado.
+
     Proponha `comentarios` para as alternativas erradas: é o que o aluno lê
     quando erra, e o que faz a correção ensinar. O professor revisa o texto no
     rascunho antes de aprovar.
@@ -725,8 +732,8 @@ async def criar_questoes_como_itens(
             description=(
                 "Uma linha por questão, na ordem da aula. Cada uma é o id de uma questão "
                 "publicada (buscar_questoes), {questao_id, nome}, ou a questão nova inteira: "
-                "{enunciado, alternativas: {A..D, e E se houver; ou, na somatória, 01, 02, 04…}, "
-                "gabarito (a letra, ou a soma na somatória), resolucao_comentada, "
+                "{enunciado, alternativas: {A..D, e E se houver; ou, na somatória, 01, 02, 04…; ou, no V ou F, 1, 2, 3…}, "
+                "gabarito (a letra, a soma na somatória, ou a sequência 'FVVFF' no V ou F), resolucao_comentada, "
                 "comentarios: {letra: por que o aluno marca aquela e onde erra}, "
                 "assunto, subassunto, dificuldade, numero, vimeo_id, nome}. `numero` é o da "
                 "apostila e vira o nome da linha (4 → 'Q04'); `nome` troca esse nome."
@@ -757,7 +764,9 @@ async def criar_questoes_como_itens(
 
     A questão tem de A a D; a E é opcional. A de somatória leva os itens pelo
     valor ({"01": "...", "02": "...", "04": "..."}) e a soma no gabarito ("15"):
-    o aluno marca os itens, e só vale a soma inteira. Transcreva como em
+    o aluno marca os itens, e só vale a soma inteira. A de verdadeiro ou falso
+    leva os itens pela ordem ({"1": "...", "2": "..."}) e a sequência no gabarito
+    ("FVVFF"): só vale com todos certos. Transcreva como em
     criar_simulado_rascunho — Markdown, fórmula em LaTeX ou índice em Unicode,
     `![](figura:pendente)` onde houver figura — e proponha assunto e
     sub-assunto de cada uma (listar_assuntos): é por eles que sai a devolutiva

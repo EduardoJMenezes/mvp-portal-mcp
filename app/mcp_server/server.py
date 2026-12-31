@@ -141,7 +141,8 @@ comentada e o vídeo de resolução aparecem logo depois da resposta. Se a apost
 está num .docx, importar_questoes_docx gera o link de envio; em print, peça os
 prints (importar_prints), transcreva e crie as linhas. A questão tem de A a D, e
 a E quando houver; a de somatória tem itens 01, 02, 04… e a soma como gabarito,
-e só existe em aula, não em simulado. Questão que está em aula pode ir para um simulado, mas avise
+a de verdadeiro ou falso tem itens 1, 2, 3… e a sequência como gabarito ("FVVFF"),
+e essas duas só existem em aula, não em simulado. Questão que está em aula pode ir para um simulado, mas avise
 o professor: quem respondeu na aula já viu o gabarito.
 
 Questões sem assunto: quem importa um .docx costuma não classificar. Quando o

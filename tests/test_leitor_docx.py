@@ -210,3 +210,53 @@ def test_soma_na_tabela_de_gabarito_do_fim():
     )
 
     assert [(q.numero, q.gabarito) for q in leitura.questoes] == [(1, "E"), (2, "15"), (3, "A"), (4, "B")]
+
+
+# --- verdadeiro ou falso -----------------------------------------------------
+
+
+def _vf(numero, quantos, *fim, marca="( ) "):
+    return [p(f"{numero}. Julgue os itens em verdadeiros (V) ou falsos (F)."),
+            *(p(f"{marca}item {n}") for n in range(1, quantos + 1)), *(p(t) for t in fim)]
+
+
+def test_verdadeiro_ou_falso_tem_itens_pela_ordem_e_a_sequencia_como_gabarito():
+    _, leitura = _ler(
+        *_vf(17, 5, "Gabarito: F V V F F", "O redutor se oxida."),
+        *questao(18, "Qual o reagente?", "B", ["Porque sim."]),
+        *_vf(19, 2, "GABARITO: F-F", marca="(__) "),
+    )
+
+    assert [(q.numero, q.gabarito, q.completa) for q in leitura.questoes] == [
+        (17, "FVVFF", True), (18, "B", True), (19, "FF", True)]
+    entrada = leitura.questoes[0].como_entrada()
+    assert entrada["alternativas"] == {str(n): f"item {n}" for n in range(1, 6)}
+    assert entrada["resolucao_comentada"] == "O redutor se oxida."
+    assert leitura.questoes[2].como_entrada()["alternativas"]["1"] == "item 1"
+
+
+def test_verdadeiro_ou_falso_nao_engole_a_questao_seguinte_e_le_a_tabela_do_fim():
+    _, leitura = _ler(
+        *questao(1, "Um?", None, []), *_vf(2, 5), *questao(3, "Três?", None, []), *questao(4, "Quatro?", None, []),
+        tabela(("01. E", "02. F V V F F", "03. A", "04. B")),
+    )
+
+    assert [(q.numero, q.gabarito, q.completa) for q in leitura.questoes[:3]] == [
+        (1, "E", True), (2, "FVVFF", True), (3, "A", True)]
+
+
+def test_verdadeiro_ou_falso_com_gabarito_curto_nao_fecha():
+    _, leitura = _ler(*_vf(1, 5, "Gabarito: F V V"))
+
+    assert not leitura.questoes[0].completa
+    assert "um V ou F para cada item" in leitura.questoes[0].avisos[0]
+
+
+def test_parenteses_vazios_com_alternativas_embaixo_continuam_multipla_escolha():
+    _, leitura = _ler(p("1. Numere a coluna."), p("( ) gelo"), p("( ) vapor"), p(figura()), p("A sequência correta é:"),
+                      p("a) V F"), p("b) F V"), p("c) V V"), p("d) F F"), p("GABARITO: C"))
+
+    q = leitura.questoes[0]
+    assert q.completa and q.gabarito == "C" and q.presentes == ["A", "B", "C", "D"]
+    assert q.enunciado == ["Numere a coluna.", "( ) gelo", "( ) vapor", "![](figura:f1)", "A sequência correta é:"]
+    assert q.figuras == {"f1": ParteDaQuestao.ENUNCIADO}
